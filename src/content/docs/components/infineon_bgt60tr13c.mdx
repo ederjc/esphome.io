@@ -48,8 +48,11 @@ On the CY8CKIT-062S2-AI, the radar sits on SCB6, which needs a devicetree overla
   connected to the radar's reset input. The component resets the chip in hardware on startup.
 - **irq_pin** (**Required**, [Pin Schema](/guides/configuration-types/#pin-schema)): The input pin on which
   the radar signals that its FIFO holds data.
-- **data_rate** (*Optional*, frequency): The SPI clock. Defaults to `1MHz`.
-- **spi_mode** (*Optional*, enum): The SPI mode. Defaults to `MODE0`.
+- **data_rate** (*Optional*, frequency): The SPI clock. Defaults to `1MHz`. Diagnostic mode accepts only
+  `1MHz` and fails the component otherwise. In acquisition mode other clocks only log a warning, because they
+  are not bench-verified.
+- **spi_mode** (*Optional*, enum): The SPI mode. Defaults to `MODE0`. Only `MODE0` is supported; any other
+  mode fails the component at startup.
 - **update_interval** (*Optional*, [Time](/guides/configuration-types/#time)): In `triggered` mode, how often
   to acquire one frame. Defaults to `2s`.
 - **id** (*Optional*, [ID](/guides/configuration-types/#id)): Manually specify the ID used for code generation.
@@ -79,12 +82,13 @@ configures. The component cannot read it back from the radar.
 - **num_chirps_per_frame** (**Required** with a register list, integer): Chirps per frame, `1` to `4096`.
 - **num_rx_antennas** (**Required** with a register list, integer): Active receive antennas, `1` to `3`.
 - **acquisition_mode** (*Optional*, enum): `triggered` or `continuous`. Defaults to `triggered`. See
-  [Acquisition modes](#infineon-bgt60tr13c-modes).
+  [Triggered and continuous mode](#infineon-bgt60tr13c-triggered-continuous).
 - **timeout** (*Optional*, [Time](/guides/configuration-types/#time)): How long to wait for a frame before the
   component discards it. Defaults to `500ms`. **Required** in `continuous` mode.
-- **fifo_threshold** (*Optional*, integer): The FIFO fill level in samples at which the radar signals the
-  frame as ready. Must be even, from `2` to the frame size. Defaults to the frame size, so the component
-  reads a frame once it is complete.
+- **fifo_threshold** (*Optional*, integer): The FIFO fill level in samples at which the radar raises
+  `irq_pin`. Must be even, from `2` to the frame size. Defaults to the frame size. The component always waits
+  for a complete frame before it reads, so a lower value does not read earlier. The IRQ edge then arrives too
+  soon and the frame is picked up by the 50 ms FIFO status poll instead.
 - **use_interrupt** (*Optional*, boolean): Use the edge on `irq_pin` as the data-ready signal. When `false`,
   the component polls the pin level and the FIFO status instead. Defaults to `true`.
 - **frame_log_interval** (*Optional*, integer): Log one `Frame #` line every this many frames. `0` disables
@@ -132,8 +136,8 @@ The component works in one of two modes, depending on whether you give it a regi
 
 With no register list, the component resets the radar, writes the bootstrap command and reads the chip ID. It
 accepts only chip ID `0x000303`. It then logs the register status and the level of the IRQ pin at each update.
-It does not start frames, read the FIFO or publish sensor values. Use it to check wiring and the SPI
-settings before you add a profile.
+It does not start frames, read the FIFO or publish sensor values. Use it to check the wiring before you add a
+profile.
 
 ### Acquisition mode
 
@@ -156,6 +160,8 @@ it immediately.
 The component needs an SPI backend that reports per-transaction errors, so it can tell a legitimate zero
 sample from a failed transfer. The Zephyr SPI driver of the [Infineon platform](/components/infineon/)
 provides this. On a backend without it, the component fails visibly instead of claiming a successful read.
+
+<span id="infineon-bgt60tr13c-triggered-continuous"></span>
 
 ## Triggered and continuous mode
 
@@ -223,8 +229,8 @@ sensor:
   [Sensor](/components/sensor/).
 - **signal_rms** (*Optional*): The RMS of the AC part of each chirp, averaged over chirps and antennas. All
   options from [Sensor](/components/sensor/).
-- **motion_rms** (*Optional*): The RMS change of the mean chirp against the previous frame. It is `NaN` for the
-  first frame. All options from [Sensor](/components/sensor/).
+- **motion_rms** (*Optional*): The RMS change of the mean chirp against the previous frame. The first frame has
+  no previous frame, so nothing is published for it. All options from [Sensor](/components/sensor/).
 
 `signal_rms` and `motion_rms` are in ADC counts, not calibrated units. They show that something changes in the
 radar's field of view, not how far away it is or whether a person is present. The statistics assume the FIFO
