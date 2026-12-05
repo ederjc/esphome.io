@@ -79,9 +79,8 @@ Automations:
   perform when an advertisement carries manufacturer data for `manufacturer_id`. A variable `x` of type
   `std::vector<uint8_t>` holds the manufacturer data.
 
-  - **manufacturer_id** (**Required**, string): The 16-bit Bluetooth company identifier as four hex
-    digits, for example `"004C"`. Advertisements carry only this 16-bit ID, so 32-bit or 128-bit values
-    are accepted by validation but never match.
+  - **manufacturer_id** (**Required**, string): The Bluetooth company identifier. Advertisements carry
+    it as a 16-bit value, so write it as four hex digits, for example `"004C"`.
   - **mac_address** (*Optional*, MAC Address): Only trigger for this device.
 
 - **on_scan_end** (*Optional*, [Automation](/automations)): An automation to perform when a scan period
@@ -147,11 +146,13 @@ Both actions can be called from the tracker's own triggers, for example to stop 
 `on_ble_advertise` or to start the next one-shot scan from `on_scan_end`. The change takes effect after the
 current advertisement or `on_scan_end` has been delivered.
 
-### Scanning only while API clients are connected
+### Starting and stopping scans on API events
 
-This example starts scanning when any API client connects: Home Assistant, a dashboard log viewer or
-`esphome logs`. It stops scanning when no client that subscribes to states remains. Log viewers subscribe to
-states as well, so they also keep the scan running.
+This example starts scanning whenever any API client connects, for example Home Assistant, a dashboard log
+viewer or `esphome logs`. When a client disconnects, it stops scanning if no remaining client subscribes to
+states. Log viewers subscribe to states by default, so they keep scanning active. A viewer that does not,
+such as `esphome logs --no-states`, does not keep it active: if Home Assistant disconnects while only such a
+viewer stays connected, scanning stops.
 
 ```yaml
 zephyr_ble_tracker:
