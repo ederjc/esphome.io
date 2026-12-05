@@ -8,6 +8,9 @@ import esp32BleUiImg from './images/esp32_ble-ui.png';
 import APIRef from '@components/APIRef.astro';
 
 The `ble_presence` binary sensor platform lets you track the presence of a Bluetooth Low Energy device.
+It receives advertisements from a BLE tracker hub, such as the
+[ESP32 BLE Tracker](/components/esp32_ble_tracker/) or, on the [Infineon platform](/components/infineon/),
+the [Zephyr BLE Tracker](/components/zephyr_ble_tracker/).
 
 > [!WARNING]
 > The BLE software stack on the ESP32 consumes a significant amount of RAM on the device.
@@ -133,6 +136,7 @@ Alternatively you can:
 ## See Also
 
 - [ESP32 Bluetooth Low Energy Tracker Hub](/components/esp32_ble_tracker/)
+- [Zephyr BLE Tracker](/components/zephyr_ble_tracker/)
 - [ESP32 Bluetooth Low Energy Beacon](/components/esp32_ble_beacon/)
 - [Binary Sensor Component](/components/binary_sensor/)
 - [ESP32 BLE for Arduino](https://github.com/nkolban/ESP32_BLE_Arduino) by [Neil Kolban](https://github.com/nkolban).
