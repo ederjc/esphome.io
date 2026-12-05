@@ -23,7 +23,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-core.1
+      ref: ifx-psoc6-v4.5.0-int.1
 
 logger:
 
@@ -41,9 +41,12 @@ switch:
   Time after which the watchdog resets a stalled device. Use `5s` to `6s`, or
   `0s` to disable the watchdog. Defaults to `6s`.
 - **framework** (*Required*, mapping): Zephyr settings. For this initial port,
-  use the pinned Zephyr 4.5.0 source above. It includes the kit's hardware-info
-  and entropy driver backports. ESPHome downloads the framework and Arm toolchain
-  on the first build.
+  use the pinned Zephyr 4.5.0 source above. The tag `ifx-psoc6-v4.5.0-int.1`
+  contains the kit's drivers, including PDM, PWM, Bluetooth, MCUboot, RTC and
+  Hibernate support. Pin this tag rather than a branch: ESPHome fetches a branch
+  again only after `refresh` (default `1d`), so a build may use an outdated or
+  changed branch. ESPHome downloads the framework and Arm toolchain on the first
+  build.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -243,7 +246,7 @@ example.
 > known-good factory image at hand.
 
 Native ESPHome OTA (`ota:` with `platform: esphome`) uses the [MCUboot](https://docs.mcuboot.com/) bootloader.
-Set `bootloader: mcuboot` and use the Zephyr reference `ifx-psoc6-v4.5.0-ota.2`, which MCUboot builds need. See
+Set `bootloader: mcuboot` and use the Zephyr tag `ifx-psoc6-v4.5.0-int.1`, which MCUboot builds need. See
 [ESPHome OTA Updates](/components/ota/esphome/) for the `ota:` options:
 
 ```yaml
@@ -254,7 +257,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-ota.2
+      ref: ifx-psoc6-v4.5.0-int.1
     advanced:
       bootloader: mcuboot
       signing_key: keys/psoc6-kit.pem
