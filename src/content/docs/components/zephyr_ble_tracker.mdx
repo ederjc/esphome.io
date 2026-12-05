@@ -1,0 +1,285 @@
+---
+description: "Instructions for setting up the Zephyr BLE tracker to scan for Bluetooth Low Energy devices on the Infineon CY8CKIT-062S2-AI."
+title: "Zephyr BLE Tracker"
+---
+
+import APIClass from '@components/APIClass.astro';
+import APIRef from '@components/APIRef.astro';
+
+The `zephyr_ble_tracker` component scans for Bluetooth Low Energy advertisements through the Zephyr Bluetooth
+host. It is the Zephyr counterpart of the [ESP32 BLE Tracker](/components/esp32_ble_tracker/). On the
+[Infineon CY8CKIT-062S2-AI](/components/infineon/), it uses the Bluetooth part of the kit's onboard CYW43439
+Wi-Fi and Bluetooth module.
+
+The tracker provides the scanner hub that ESPHome's advertisement-based BLE platforms attach to, for example
+[BLE Presence](/components/binary_sensor/ble_presence/), [BLE RSSI](/components/sensor/ble_rssi/),
+[BLE Scanner](/components/text_sensor/ble_scanner/) and [Xiaomi BLE](/components/sensor/xiaomi_ble/). They
+attach automatically, with no extra configuration.
+
+> [!NOTE]
+> This tracker only scans. It cannot open GATT connections or advertise, so
+> [`ble_client`](/components/ble_client/), [`bluetooth_proxy`](/components/bluetooth_proxy/) and the other
+> ESP32 BLE components are not available. See [Limitations](#zephyr_ble_tracker-limitations).
+
+```yaml
+# Example configuration entry
+zephyr_ble_tracker:
+```
+
+Scanning is active by default. The tracker sends scan requests, and merges each scan response into its
+advertisement before delivering it, as the ESP32 tracker does. Set `active: false` under `scan_parameters`
+for a lighter passive scan when the scan response data is not needed.
+
+<span id="config-zephyr_ble_tracker"></span>
+
+## Configuration variables
+
+- **scan_parameters** (*Optional*): Advanced parameters for configuring the scan.
+
+  - **interval** (*Optional*, [Time](/guides/configuration-types/#time)): How often the radio opens a scan
+    window. The scanner moves to the next of the three BLE advertising channels at each interval. The
+    controller accepts 2.5 ms to 10240 ms in 0.625 ms steps. Defaults to `100ms`.
+  - **window** (*Optional*, [Time](/guides/configuration-types/#time)): How long the radio listens within
+    each interval. Must not be larger than `interval`, and the same range and step apply. Defaults to
+    `30ms`, a 30 % duty cycle with the default `interval`.
+  - **duration** (*Optional*, [Time](/guides/configuration-types/#time)): The length of one scan period. With
+    `continuous: true`, `on_scan_end` fires once per `duration` and scanning carries on. With
+    `continuous: false`, a started scan stops after `duration`. Must cover at least three scan intervals.
+    Defaults to `5min`.
+  - **active** (*Optional*, boolean): Whether to send scan requests asking devices for their scan
+    response. Active scanning transmits during each window and delivers roughly twice as many reports.
+    Defaults to `true`.
+  - **continuous** (*Optional*, boolean): If `true`, scanning starts at boot, as soon as the Bluetooth
+    controller is ready, and runs until stopped. If `false`, nothing starts a scan at boot. Start one with
+    the [`zephyr_ble_tracker.start_scan` action](#zephyr_ble_tracker-start_scan-action); it then stops after
+    `duration`. Defaults to `true`.
+
+- **id** (*Optional*, [ID](/guides/configuration-types/#id)): Manually specify the ID used for code
+  generation.
+
+Automations:
+
+- **on_ble_advertise** (*Optional*, [Automation](/automations)): An automation to perform when a BLE
+  advertisement is received. A variable `x` of type
+  <APIClass text="ble_device_base::ESPBTDevice" path="ble_device_base::ESPBTDevice" /> is passed to the
+  automation for use in lambdas.
+
+  - **mac_address** (*Optional*, MAC Address or list of MAC Address): Only trigger for these devices.
+
+- **on_ble_service_data_advertise** (*Optional*, [Automation](/automations)): An automation to perform
+  when an advertisement carries service data for `service_uuid`. A variable `x` of type
+  `std::vector<uint8_t>` holds the service data.
+
+  - **service_uuid** (**Required**, string): 16-bit, 32-bit or 128-bit BLE service UUID.
+  - **mac_address** (*Optional*, MAC Address): Only trigger for this device.
+
+- **on_ble_manufacturer_data_advertise** (*Optional*, [Automation](/automations)): An automation to
+  perform when an advertisement carries manufacturer data for `manufacturer_id`. A variable `x` of type
+  `std::vector<uint8_t>` holds the manufacturer data.
+
+  - **manufacturer_id** (**Required**, string): 16-bit, 32-bit or 128-bit BLE manufacturer ID.
+  - **mac_address** (*Optional*, MAC Address): Only trigger for this device.
+
+- **on_scan_end** (*Optional*, [Automation](/automations)): An automation to perform when a scan period
+  ends. It fires once per `duration` while scanning continuously, when a one-shot scan reaches its
+  `duration`, and when a scan is stopped with `zephyr_ble_tracker.stop_scan`.
+
+The triggers behave as in the [ESP32 BLE Tracker](/components/esp32_ble_tracker/#esp32_ble_tracker-on_ble_advertise).
+`on_ble_advertise` receives the parsed device, and the service and manufacturer data triggers receive only
+the matched payload:
+
+```yaml
+zephyr_ble_tracker:
+  on_ble_advertise:
+    - then:
+        - lambda: |-
+            char addr[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
+            ESP_LOGD("ble_adv", "%s RSSI %d", x.address_str_to(addr), x.get_rssi());
+  on_ble_manufacturer_data_advertise:
+    - manufacturer_id: "004C"
+      then:
+        - logger.log: "Apple manufacturer data seen"
+  on_scan_end:
+    - logger.log: "BLE scan period ended"
+```
+
+## Actions
+
+### `zephyr_ble_tracker.start_scan` Action
+
+Start a scan. If the Bluetooth controller is not ready yet, for example in `on_boot`, the scan starts as
+soon as it is.
+
+```yaml
+on_...:
+  - zephyr_ble_tracker.start_scan:
+      continuous: false
+```
+
+#### Configuration variables
+
+- **continuous** (*Optional*, boolean, [templatable](/automations/templates/#config-templatable)): Whether
+  to scan continuously or for one `duration`. The override lasts until the next `start_scan` or
+  `stop_scan`. When omitted, the mode set under `scan_parameters` is used, even after a `stop_scan`. This
+  differs from `esp32_ble_tracker.start_scan`, where an omitted `continuous` always means a one-shot scan.
+- **id** (*Optional*, [ID](/guides/configuration-types/#id)): The tracker to start.
+
+If a scan is already running in the same mode, the action does nothing; in particular, it does not extend
+a one-shot scan. If the running scan is in the other mode, it switches mode without restarting the scan. A
+scan switched to one-shot then runs for a full `duration` from the switch.
+
+### `zephyr_ble_tracker.stop_scan` Action
+
+Stop the running scan. This fires `on_scan_end` and also cancels a start that is still waiting for the
+controller. Start scanning again with `zephyr_ble_tracker.start_scan`. The action also accepts the tracker
+ID directly, as in `zephyr_ble_tracker.stop_scan: my_tracker`.
+
+```yaml
+on_...:
+  - zephyr_ble_tracker.stop_scan:
+```
+
+Both actions can be called from the tracker's own triggers, for example to stop scanning from
+`on_ble_advertise` or to start the next one-shot scan from `on_scan_end`. The change takes effect after the
+current advertisement or `on_scan_end` has been delivered.
+
+### Scanning only while Home Assistant is connected
+
+```yaml
+zephyr_ble_tracker:
+  scan_parameters:
+    continuous: false  # do not scan at boot; the api: automations start and stop it
+
+api:
+  on_client_connected:
+    - zephyr_ble_tracker.start_scan:
+        continuous: true
+  on_client_disconnected:
+    # Fires for every client that disconnects, including log viewers.
+    # state_subscription_only ignores log-only clients.
+    - if:
+        condition:
+          not:
+            api.connected:
+              state_subscription_only: true
+        then:
+          - zephyr_ble_tracker.stop_scan:
+```
+
+### Switching between active and passive scanning
+
+There is no action for the scan type. In a lambda, `request_scan_mode(false)` switches to passive scanning
+and `request_scan_mode(true)` to active scanning. It returns `true` when the mode was applied. It returns
+`false` if the switch failed, or if it was called from one of the tracker's own triggers while a scan is
+running; the scan type is then unchanged. This button runs one passive scan:
+
+```yaml
+zephyr_ble_tracker:
+  id: ble_tracker
+
+button:
+  - platform: template
+    name: "One passive BLE scan"
+    on_press:
+      - zephyr_ble_tracker.stop_scan:
+      - lambda: id(ble_tracker).request_scan_mode(false);
+      - zephyr_ble_tracker.start_scan:
+          continuous: false
+```
+
+The new scan type stays in effect for later scans.
+
+<span id="zephyr_ble_tracker-cy8ckit"></span>
+
+## CY8CKIT-062S2-AI example
+
+This example scans passively alongside Wi-Fi and the native API. `ble_presence` and `ble_rssi` follow a
+beacon that advertises the 16-bit service UUID `181A`. Passive scanning sees only the advertising data, so
+the UUID must be in the advertisement rather than in the scan response. Unlike a MAC address, a service
+UUID still matches devices that change their address, such as a phone running a beacon app. See
+[BLE Presence](/components/binary_sensor/ble_presence/#setting-up-devices) for other ways to identify a
+device.
+
+```yaml
+esphome:
+  name: psoc6-ble
+
+infineon:
+  variant: CY8C624A
+  board: cy8ckit_062s2_ai
+  framework:
+    source:
+      type: git
+      url: https://github.com/ederjc/zephyr.git
+      ref: ifx-psoc6-v4.5.0-core.1
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret esphome_api_key
+
+zephyr_ble_tracker:
+  scan_parameters:
+    active: false
+
+binary_sensor:
+  - platform: ble_presence
+    service_uuid: "181A"
+    name: "Beacon present"
+    timeout: 30s
+
+sensor:
+  - platform: ble_rssi
+    service_uuid: "181A"
+    name: "Beacon RSSI"
+```
+
+ESPHome adds the Bluetooth controller wiring and the controller firmware to the build automatically. The
+first build downloads the firmware with the other Zephyr dependencies. Bluetooth adds about 38 KB of flash
+and 14 KB of RAM to a Wi-Fi build.
+
+The Bluetooth controller needs about 1 to 2 seconds after boot to load its firmware. A continuous scan
+starts after that, and the log shows `Scan started`. Once the controller is ready, the tracker's
+configuration dump shows `Bluetooth Ready: YES` and the controller's identity address.
+
+<span id="zephyr_ble_tracker-limitations"></span>
+
+## Limitations
+
+- **Supported boards.** The tracker is built and tested only on the
+  [CY8CKIT-062S2-AI](/components/infineon/) (`infineon` platform, `CY8C624A` variant,
+  `cy8ckit_062s2_ai` board), where validation rejects every other board. Validation accepts other Zephyr
+  targets whose variant declares a Bluetooth controller, but none of them has been tested. The standalone
+  `nrf52` platform is not supported.
+- **Scanning only.** There is no GATT client or server, no connections and no advertising. ESP32-specific
+  BLE components such as [ESP32 BLE](/components/esp32_ble/), [ESP32 BLE Beacon](/components/esp32_ble_beacon/),
+  [BLE Client](/components/ble_client/) and [Bluetooth Proxy](/components/bluetooth_proxy/) do not work
+  with it. Using `zephyr_ble_server` in the same configuration has not been tested.
+- **Legacy advertising only.** Extended advertisements are not received, and advertising data longer than
+  31 bytes is truncated.
+- **Shared radio.** Wi-Fi and Bluetooth share the CYW43439's 2.4 GHz radio, and the module arbitrates
+  between them. The default 30 % duty cycle leaves most of the airtime to Wi-Fi. A larger `window` or
+  active scanning takes more of it. If an OTA component is configured, the tracker pauses scanning while an
+  update runs and resumes it if the update fails or is aborted.
+- **Power.** Running Wi-Fi and Bluetooth together draws more current than either alone. Power the kit from
+  a USB port or supply that can deliver it, because a weak supply can cause unexplained resets.
+- **Busy environments.** Advertisements are queued for the main loop. If the queue overflows, the
+  tracker logs `advertising reports dropped (queue full)` at the end of the scan period. Passive scanning,
+  a smaller `window` or a larger `interval` reduces the load.
+- **Reserved pins.** On the CY8CKIT-062S2-AI, `P3.0` to `P3.4` connect the Bluetooth controller. Do not
+  use them for anything else.
+
+## See Also
+
+- [Infineon Platform](/components/infineon/)
+- [ESP32 Bluetooth Low Energy Tracker Hub](/components/esp32_ble_tracker/)
+- [BLE Presence Binary Sensor](/components/binary_sensor/ble_presence/)
+- [BLE RSSI Sensor](/components/sensor/ble_rssi/)
+- [BLE Scanner Text Sensor](/components/text_sensor/ble_scanner/)
+- [Xiaomi BLE Sensor](/components/sensor/xiaomi_ble/)
+- <APIRef text="zephyr_ble_tracker.h" path="zephyr_ble_tracker/zephyr_ble_tracker.h" />
