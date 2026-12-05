@@ -8,8 +8,8 @@ import APIRef from '@components/APIRef.astro';
 <span id="deep_sleep-component"></span>
 
 The `deep_sleep` component can be used to automatically enter a deep sleep mode on the
-ESP8266/ESP32/BK72xx/nRF52 after a certain amount of time. This is especially useful with nodes that operate
-on batteries and therefore need to conserve as much energy as possible.
+ESP8266/ESP32/BK72xx/nRF52/Infineon PSoC 6 after a certain amount of time. This is especially useful with nodes that
+operate on batteries and therefore need to conserve as much energy as possible.
 
 To use `deep_sleep` first specify how long the node should be active, i.e. how long it should
 check sensor values and report them, using the `run_duration` option.
@@ -19,6 +19,7 @@ for a duration using `sleep_duration`, note that on the ESP8266 `GPIO16` must be
 the `RST` pin so that it will wake up again. On the ESP32, you additionally have the option
 to wake up on any RTC pin (`GPIO0`, `GPIO2`, `GPIO4`, `GPIO12`, `GPIO13`, `GPIO14`,
 `GPIO15`, `GPIO25`, `GPIO26`, `GPIO27`, `GPIO32`, `GPIO39`). BK72xx can be woken-up using timer (with the maximum value of 36 hours) and/or with one or more non-strapping pins.
+The Infineon PSoC 6 can wake up by timer and/or on `P0.4` or `P1.4`, see [Infineon PSoC 6](#infineon-psoc-6).
 
 While in deep sleep mode, the node will not do any work and not respond to any network traffic,
 even Over The Air updates. If the device's entities are appearing as **Unavailable** while your device is actively
@@ -49,12 +50,12 @@ deep_sleep:
 - **touch_wakeup** (*Optional*, boolean): Only on ESP32. Use a touch event to wakeup from deep sleep. To be able
   to wakeup from a touch event, [Binary Sensor](/components/binary_sensor/esp32_touch/#binary-sensor) must be configured properly.
 
-- **wakeup_pin** (*Optional*, [Pin Schema](/guides/configuration-types/#pin-schema) / list): Only on ESP32/BK72xx. A single pin to wake up to once
+- **wakeup_pin** (*Optional*, [Pin Schema](/guides/configuration-types/#pin-schema) / list): Only on ESP32/BK72xx/Infineon PSoC 6. A single pin to wake up to once
   in deep sleep mode. Use the inverted property to wake up to LOW signals.
   If you want to specify multiple wake-up pins (BK72xx only) specify them under `wakeup_pin` using a list of entries consisting of:
   - **pin** (**Required**, [Pin Schema](/guides/configuration-types/#pin-schema))
   - **wakeup_pin_mode** (*Optional*) see below
-- **wakeup_pin_mode** (*Optional*): Only on ESP32/BK72xx. Specify how to handle waking up from a `wakeup_pin` if
+- **wakeup_pin_mode** (*Optional*): Only on ESP32/BK72xx/Infineon PSoC 6. Specify how to handle waking up from a `wakeup_pin` if
   the wakeup pin is already in the state with which it would wake up when attempting to enter deep sleep.
   See [Wakeup Pin Mode](#deep_sleep-esp32_wakeup_pin_mode). Defaults to `IGNORE`
 - **on_wake** (*Optional*, [Automation](/automations)): An automation to run when the device boots after waking
@@ -210,6 +211,35 @@ The following integers are the wakeup causes:
 
 When `sleep_duration` is configured or Zigbee is used, the nRF52 resumes normal operation after waking up.
 Otherwise, the nRF52 performs a full reset instead of continuing execution.
+
+## Infineon PSoC 6
+
+On the [Infineon PSoC 6](/components/infineon/#rtc-and-deep-sleep), deep sleep uses the chip's Hibernate mode. The
+chip keeps only its RTC and wakeup logic powered. Waking up resets the chip, which then boots from the start.
+
+```yaml
+deep_sleep:
+  run_duration: 20s
+  sleep_duration: 10s
+  wakeup_pin:
+    number: P0.4
+    inverted: true
+    mode:
+      input: true
+      pullup: true
+```
+
+- `sleep_duration` sets an alarm in the chip's RTC, and needs a Zephyr source with the PSoC 6 RTC. The alarm uses
+  whole seconds, so the sleep lasts up to 1 s longer than `sleep_duration`, plus the boot time. If the alarm cannot
+  be set, for example because the 32.768 kHz crystal does not run, the error is logged, the device waits for
+  `sleep_duration` without powering off and then restarts. A sleep duration set only from a lambda also waits
+  without powering off.
+- `wakeup_pin` can only be `P0.4` or `P1.4`, the Hibernate wakeup pins. On the CY8CKIT-062S2-AI kit, these are the
+  interrupt outputs of the BMI270 (INT2) and the DPS368. The kit's buttons cannot wake the chip. The chip wakes up
+  while the pin is at its active level: high, or low with `inverted: true`. `wakeup_pin_mode` works as on the ESP32.
+- `on_wake` is not available, and the wake cause is not reported. With `early_message: true` in the
+  [logger](/components/logger/), the log shows `Reset reason: Waking up from low power mode` after a wakeup.
+- RAM is lost, outputs keep their last state and the console stops during Hibernate. Reconnect after wakeup.
 
 ## `deep_sleep.enter` Action
 

@@ -1,0 +1,86 @@
+---
+description: "Zephyr RTC Time Source"
+title: "Zephyr RTC Time Source"
+---
+
+The `zephyr_rtc` time platform keeps the system time in the chip's own real-time clock on boards that run the
+Zephyr RTOS. It uses the RTC behind the board's `rtc` devicetree alias. If the board has none, it uses the first RTC
+in the devicetree. The build fails if the board has no RTC.
+
+```yaml
+# Example configuration entry
+time:
+  - platform: zephyr_rtc
+    id: rtc_time
+```
+
+At boot and every `update_interval`, the platform reads the RTC and sets the system time from it. The RTC must hold
+a valid time (the year 2019 or later). An RTC that was never set is logged as `RTC time not set`, and the system
+time stays invalid until another time source sets it.
+
+The RTC is kept in UTC. Time zones are applied to the system time as for any other time source. RTC times before
+1970 or after 2106-02-07 06:28:15 UTC are rejected.
+
+## Configuration variables
+
+- **id** (*Optional*, [ID](/guides/configuration-types/#id)): Manually specify the ID used for code generation.
+- All other options from [Base Time Configuration](/components/time/#base_time_config).
+
+## `zephyr_rtc.write_time` Action
+
+This [Action](/automations/actions/#all-actions) writes the current system time to the RTC.
+
+> [!NOTE]
+> The `zephyr_rtc` platform does *not* write the RTC unless this action triggers it *explicitly*.
+
+```yaml
+on_...:
+  - zephyr_rtc.write_time
+
+  # in case you need to specify the zephyr_rtc id
+  - zephyr_rtc.write_time:
+      id: rtc_time
+```
+
+## `zephyr_rtc.read_time` Action
+
+This [Action](/automations/actions/#all-actions) reads the RTC and sets the system time from it, in addition to the
+reads every `update_interval`.
+
+```yaml
+on_...:
+  - zephyr_rtc.read_time
+
+  # in case you need to specify the zephyr_rtc id
+  - zephyr_rtc.read_time:
+      id: rtc_time
+```
+
+## Full Configuration Example
+
+The RTC provides the time at boot. When Home Assistant is connected, it corrects the system time, which is then
+written to the RTC.
+
+```yaml
+api:
+
+time:
+  - platform: zephyr_rtc
+    id: rtc_time
+  - platform: homeassistant
+    on_time_sync:
+      then:
+        - zephyr_rtc.write_time: rtc_time
+```
+
+## Infineon PSoC 6
+
+On the [Infineon PSoC 6](/components/infineon/#rtc-and-deep-sleep), the RTC runs from the kit's 32.768 kHz crystal.
+It keeps the time through resets and Hibernate [deep sleep](/components/deep_sleep/#infineon-psoc-6), but not
+through a loss of power. The RTC needs a Zephyr source with the PSoC 6 RTC; see the Infineon platform page.
+
+## See Also
+
+- [Time](/components/time/)
+- [Infineon Platform](/components/infineon/)
+- [Deep Sleep Component](/components/deep_sleep/)
