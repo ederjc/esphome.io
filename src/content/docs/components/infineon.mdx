@@ -22,7 +22,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-core.1
+      ref: ifx-psoc6-v4.5.0-int.1
 
 logger:
 
@@ -40,9 +40,12 @@ switch:
   Time after which the watchdog resets a stalled device. Use `5s` to `6s`, or
   `0s` to disable the watchdog. Defaults to `6s`.
 - **framework** (*Required*, mapping): Zephyr settings. For this initial port,
-  use the pinned Zephyr 4.5.0 source above. It includes the kit's hardware-info
-  and entropy driver backports. ESPHome downloads the framework and Arm toolchain
-  on the first build.
+  use the pinned Zephyr 4.5.0 source above. The tag `ifx-psoc6-v4.5.0-int.1`
+  contains the kit's drivers, including PDM, PWM, Bluetooth, MCUboot, RTC and
+  Hibernate support. Pin this tag rather than a branch: ESPHome fetches a branch
+  again only after `refresh` (default `1d`), so a build may use an outdated or
+  changed branch. ESPHome downloads the framework and Arm toolchain on the first
+  build.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -58,7 +61,6 @@ SCB5 UART routed through KitProg3, at 115200 baud by default.
 ### Analog Input
 
 The [ADC sensor](/components/sensor/adc/) reads the SAR ADC inputs `P10.0` to `P10.7`. Other pins fail the build.
-The ADC works with the `core` reference of the Zephyr source.
 
 ```yaml
 sensor:
@@ -82,19 +84,10 @@ sensor:
 ### PWM Output
 
 The [Zephyr PWM output](/components/output/zephyr_pwm/) drives a pin from one of the chip's TCPWM counters. It
-needs the Zephyr reference `ifx-psoc6-v4.5.0-pwm.1`, which contains the TCPWM PWM driver. This example dims the
-kit's LED on `P5.3`:
+needs the TCPWM PWM driver in the Zephyr tag `ifx-psoc6-v4.5.0-int.1` from the example at the top of this page.
+This example dims the kit's LED on `P5.3`:
 
 ```yaml
-infineon:
-  variant: CY8C624A
-  board: cy8ckit_062s2_ai
-  framework:
-    source:
-      type: git
-      url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-pwm.1
-
 output:
   - platform: zephyr_pwm
     id: led_pwm
@@ -121,6 +114,16 @@ light:
   `wifi:`, the Bluetooth pins (`P3.0` to `P3.4`) with Bluetooth, `P10.4` and `P10.5` with a Zephyr DMIC
   microphone, and the pins of a UART, I²C or SPI bus in the configuration. Unused board peripherals on the pin,
   such as the second UART on `P10.0` and `P10.1`, are disabled.
+
+### Hardware Status
+
+Only these pins and this setup were tested on the kit; other PWM pins and ADC inputs are only compile-tested:
+
+- PWM on `P9.6`, set to 1 kHz at 25 % duty, measured 1004 Hz at 25.0 %.
+- The ADC on `P10.1` read 0.32 V, 0.81 V and 1.63 V for this 3.3 V PWM signal through an RC filter at 10 %,
+  25 % and 50 % duty, within the filter's tolerance.
+
+The ADC reference and range are as described above. Its accuracy is not characterised beyond this check.
 
 <span id="infineon-onboard-peripherals"></span>
 
