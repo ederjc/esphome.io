@@ -40,12 +40,14 @@ for a lighter passive scan when the scan response data is not needed.
     window. The scanner moves to the next of the three BLE advertising channels at each interval. The
     controller accepts 2.5 ms to 10240 ms in 0.625 ms steps. Defaults to `100ms`.
   - **window** (*Optional*, [Time](/guides/configuration-types/#time)): How long the radio listens within
-    each interval. Must not be larger than `interval`, and the same range and step apply. Defaults to
-    `30ms`, a 30 % duty cycle with the default `interval`.
+    each interval. Must not be larger than `interval`, and the same range and step apply. Both values are
+    rounded down to whole 0.625 ms units. A `window` smaller than `interval` must still be smaller after
+    rounding, so `window: 100ms` with `interval: 100.2ms` is rejected. Defaults to `30ms`, a 30 % duty
+    cycle with the default `interval`.
   - **duration** (*Optional*, [Time](/guides/configuration-types/#time)): The length of one scan period. With
     `continuous: true`, `on_scan_end` fires once per `duration` and scanning carries on. With
-    `continuous: false`, a started scan stops after `duration`. Must cover at least three scan intervals.
-    Defaults to `5min`.
+    `continuous: false`, a started scan stops after `duration`. Must be a whole number of seconds, so
+    `500ms` is rejected, and must cover at least three scan intervals. Defaults to `5min`.
   - **active** (*Optional*, boolean): Whether to send scan requests asking devices for their scan
     response. Active scanning transmits during each window and delivers roughly twice as many reports.
     Defaults to `true`.
@@ -77,7 +79,9 @@ Automations:
   perform when an advertisement carries manufacturer data for `manufacturer_id`. A variable `x` of type
   `std::vector<uint8_t>` holds the manufacturer data.
 
-  - **manufacturer_id** (**Required**, string): 16-bit, 32-bit or 128-bit BLE manufacturer ID.
+  - **manufacturer_id** (**Required**, string): The 16-bit Bluetooth company identifier as four hex
+    digits, for example `"004C"`. Advertisements carry only this 16-bit ID, so 32-bit or 128-bit values
+    are accepted by validation but never match.
   - **mac_address** (*Optional*, MAC Address): Only trigger for this device.
 
 - **on_scan_end** (*Optional*, [Automation](/automations)): An automation to perform when a scan period
@@ -143,7 +147,11 @@ Both actions can be called from the tracker's own triggers, for example to stop 
 `on_ble_advertise` or to start the next one-shot scan from `on_scan_end`. The change takes effect after the
 current advertisement or `on_scan_end` has been delivered.
 
-### Scanning only while Home Assistant is connected
+### Scanning only while API clients are connected
+
+This example starts scanning when any API client connects: Home Assistant, a dashboard log viewer or
+`esphome logs`. It stops scanning when no client that subscribes to states remains. Log viewers subscribe to
+states as well, so they also keep the scan running.
 
 ```yaml
 zephyr_ble_tracker:
@@ -155,8 +163,8 @@ api:
     - zephyr_ble_tracker.start_scan:
         continuous: true
   on_client_disconnected:
-    # Fires for every client that disconnects, including log viewers.
-    # state_subscription_only ignores log-only clients.
+    # Fires for every client that disconnects. Stop only when no client
+    # that subscribes to states is still connected.
     - if:
         condition:
           not:
@@ -169,9 +177,11 @@ api:
 ### Switching between active and passive scanning
 
 There is no action for the scan type. In a lambda, `request_scan_mode(false)` switches to passive scanning
-and `request_scan_mode(true)` to active scanning. It returns `true` when the mode was applied. It returns
-`false` if the switch failed, or if it was called from one of the tracker's own triggers while a scan is
-running; the scan type is then unchanged. This button runs one passive scan:
+and `request_scan_mode(true)` to active scanning. It returns `true` when the tracker scans in the requested
+mode afterwards. Requesting the current mode always returns `true` and does not restart the scan. An idle
+tracker applies a change at its next scan. A running scan restarts in the new mode. Changing the mode from
+one of the tracker's own triggers while a scan is running is refused, as is a change whose restart fails.
+Both return `false` and keep the old mode. This button runs one passive scan:
 
 ```yaml
 zephyr_ble_tracker:
