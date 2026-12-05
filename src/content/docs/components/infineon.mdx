@@ -48,8 +48,10 @@ switch:
   changed branch. ESPHome downloads the framework and Arm toolchain on the first
   build. On this tag, the MCUboot swap and rollback, PWM and ADC, RTC and
   Hibernate, and the onboard sensors passed hardware tests, one feature per
-  firmware ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)). A
-  firmware that combines these features has not been tested on hardware.
+  firmware ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)).
+  Deep sleep in a firmware booted through MCUboot also passed
+  ([ederjc/esphome#47](https://github.com/ederjc/esphome/pull/47)). A firmware
+  that combines all of these features has not been tested on hardware.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -291,8 +293,13 @@ Hardware tests on the kit with `ifx-psoc6-v4.5.0-int.1`
 - Timed wakeup from Hibernate after a 10 s sleep: 7 of 7 cycles.
 - Wakeup on `P0.4`, driven low by the BMI270: 2 of 2 cycles, 0.19 s to 0.26 s after the edge.
 - The RTC kept the time through an XRES reset and Hibernate, and lost it after a power cut.
-- Not tested: wakeup on `P1.4`, the state of other I/O after wakeup, the Hibernate current, and deep sleep together
-  with MCUboot.
+- With `bootloader: mcuboot`, a development signing key and no `safe_mode`
+  ([ederjc/esphome#47](https://github.com/ederjc/esphome/pull/47)): MCUboot started on all 9 fully captured boots
+  and logged `Swap type: none`. 7 of 7 timed wakeups reported `Waking up from low power mode`. The RTC kept
+  counting through Hibernate and an XRES reset, and was set again after a power cut. Each wakeup took about 1 s
+  longer than without MCUboot.
+- Not tested: wakeup on `P1.4`, the state of other I/O after wakeup, the Hibernate current, and `safe_mode`
+  together with MCUboot and Hibernate.
 
 ## Wi-Fi and native API
 
@@ -337,9 +344,9 @@ binary_sensor:
     name: "Beacon present"
 ```
 
-ESPHome configures the Bluetooth UART and downloads the controller firmware automatically. The Zephyr tag in
-the example at the top of this page includes Bluetooth support. Bluetooth uses `P3.0` to `P3.4`, so do not use
-those pins for anything else.
+The Zephyr board describes the Bluetooth UART, and ESPHome downloads the controller firmware automatically. The
+Zephyr tag in the example at the top of this page includes Bluetooth support. Bluetooth uses `P3.0` to `P3.4`, so
+do not use those pins for anything else.
 
 Wi-Fi and Bluetooth share the module's 2.4 GHz radio. The tracker's default 30 % scan duty cycle leaves most
 of the airtime to Wi-Fi. Running both together also draws more current than Wi-Fi alone, so power the kit
@@ -356,8 +363,10 @@ example.
 > rollback of an unconfirmed image, and a swap that resumes after a reset or power loss
 > ([results](https://github.com/ederjc/esphome/pull/33#issuecomment-7430924958)). The confirmed update and the
 > rollback passed again on `ifx-psoc6-v4.5.0-int.1`
-> ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)). Deep sleep together with MCUboot has not been
-> tested on hardware. Keep a debug probe and a known-good factory image at hand.
+> ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)). Timed wakeups from deep sleep passed in a
+> firmware booted through MCUboot ([ederjc/esphome#47](https://github.com/ederjc/esphome/pull/47)); `safe_mode`
+> together with MCUboot and deep sleep has not been tested. Keep a debug probe and a known-good factory image at
+> hand.
 
 Native ESPHome OTA (`ota:` with `platform: esphome`) uses the [MCUboot](https://docs.mcuboot.com/) bootloader.
 Set `bootloader: mcuboot` and use the Zephyr tag `ifx-psoc6-v4.5.0-int.1`, which MCUboot builds need. See

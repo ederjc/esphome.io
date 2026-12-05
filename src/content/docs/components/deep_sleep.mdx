@@ -240,6 +240,8 @@ deep_sleep:
 - `on_wake` is not available, and the wake cause is not reported. With `early_message: true` in the
   [logger](/components/logger/), the log shows `Reset reason: Waking up from low power mode` after a wakeup.
 - RAM is lost, outputs keep their last state and the console stops during Hibernate. Reconnect after wakeup.
+- Deep sleep also works in a firmware booted through MCUboot (`bootloader: mcuboot`). Each wakeup then takes about
+  1 s longer. `safe_mode` together with MCUboot and deep sleep has not been tested.
 
 ## `deep_sleep.enter` Action
 
