@@ -257,6 +257,43 @@ infineon_bgt60tr13c:
   irq_pin: P11.0
 ```
 
+## RTC and Deep Sleep
+
+The [Zephyr RTC time source](/components/time/zephyr_rtc/) and [deep sleep](/components/deep_sleep/#infineon-psoc-6)
+need the PSoC 6 RTC and Hibernate support in the Zephyr tag `ifx-psoc6-v4.5.0-int.1` from the example at the top
+of this page. With a Zephyr source without them, `zephyr_rtc` and a timed sleep fail to build because the board
+has no real-time clock.
+
+```yaml
+time:
+  - platform: zephyr_rtc
+    id: rtc_time
+
+deep_sleep:
+  run_duration: 20s
+  sleep_duration: 10s
+```
+
+- The RTC runs from the kit's 32.768 kHz crystal. It keeps the time through Hibernate and an XRES reset.
+  The kit has no backup supply for the RTC: after a loss of power, the RTC driver logs
+  `Valid time has not been set`, and the RTC has to be set again, for example by `zephyr_rtc.write_time` from
+  `on_time_sync` of the [Home Assistant](/components/time/homeassistant/) time source.
+- If the crystal does not start, the device still boots and logs `WCO is not running`. The RTC then runs from a
+  less accurate internal oscillator, and a timed deep sleep waits without powering off.
+- Deep sleep uses Hibernate. Only a timer and the pins `P0.4` (BMI270 INT2) and `P1.4` (DPS368 INT) can wake the
+  chip; the button on `P5.2` cannot. Waking up resets the device, and the wake cause is not reported.
+- The PSoC 6 USB port (J2) has no Zephyr driver, so a USB CDC-ACM console is not available. Use the KitProg3
+  console.
+
+Hardware tests on the kit with `ifx-psoc6-v4.5.0-int.1`
+([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)):
+
+- Timed wakeup from Hibernate after a 10 s sleep: 7 of 7 cycles.
+- Wakeup on `P0.4`, driven low by the BMI270: 2 of 2 cycles, 0.19 s to 0.26 s after the edge.
+- The RTC kept the time through an XRES reset and Hibernate, and lost it after a power cut.
+- Not tested: wakeup on `P1.4`, the state of other I/O after wakeup, the Hibernate current, and deep sleep together
+  with MCUboot.
+
 ## Wi-Fi and native API
 
 Add [Wi-Fi](/components/wifi/) to enable the kit's onboard 2.4 GHz CYW43439
