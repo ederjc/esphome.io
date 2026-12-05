@@ -9,7 +9,8 @@ evaluation kit using Zephyr. The initial port uses the KitProg3 debugger and
 USB-UART console. The kit's onboard sensors, microphones and radar work with
 existing ESPHome components; see [Onboard peripherals](#infineon-onboard-peripherals).
 The kit can also scan for Bluetooth Low Energy devices; see [Bluetooth](#infineon-bluetooth).
-Native ESPHome over-the-air updates are not yet supported.
+Native ESPHome over-the-air updates need the MCUboot bootloader; see
+[Over-the-Air Updates](#over-the-air-updates).
 
 ```yaml
 esphome:
@@ -231,3 +232,128 @@ of the airtime to Wi-Fi. Running both together also draws more current than Wi-F
 from a USB port or supply that can deliver it; a weak supply can cause unexplained resets. See the
 [Zephyr BLE Tracker](/components/zephyr_ble_tracker/#zephyr_ble_tracker-cy8ckit) page for a complete
 example.
+
+## Over-the-Air Updates
+
+> [!WARNING]
+> Network OTA updates on this platform are not yet hardware-qualified; see
+> [ederjc/esphome#42](https://github.com/ederjc/esphome/issues/42). The MCUboot side has passed hardware tests
+> with images written by a debug probe: a confirmed update, rejection of unsigned or wrongly signed images,
+> rollback of an unconfirmed image, and a swap that resumes after a reset or power loss. Keep a debug probe and a
+> known-good factory image at hand.
+
+Native ESPHome OTA (`ota:` with `platform: esphome`) uses the [MCUboot](https://docs.mcuboot.com/) bootloader.
+Set `bootloader: mcuboot` and use the Zephyr reference `ifx-psoc6-v4.5.0-ota.2`, which MCUboot builds need. See
+[ESPHome OTA Updates](/components/ota/esphome/) for the `ota:` options:
+
+```yaml
+infineon:
+  variant: CY8C624A
+  board: cy8ckit_062s2_ai
+  framework:
+    source:
+      type: git
+      url: https://github.com/ederjc/zephyr.git
+      ref: ifx-psoc6-v4.5.0-ota.2
+    advanced:
+      bootloader: mcuboot
+      signing_key: keys/psoc6-kit.pem
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret esphome_api_key
+
+ota:
+  - platform: esphome
+    encryption:
+
+safe_mode:
+```
+
+The following options go under `framework:` `advanced:`:
+
+- **bootloader** (*Optional*, string): `mcuboot` builds MCUboot in front of the application. `ota:` with
+  `platform: esphome` requires it. Defaults to `none`.
+- **signing_key** (*Optional*, string): Path to your private ECDSA P-256 key in PEM format. A relative path is
+  relative to the configuration file. An MCUboot build needs either this option or `insecure_development_key`.
+- **insecure_development_key** (*Optional*, boolean): Sign with MCUboot's published development key instead of your
+  own. Anyone can sign firmware that such a device accepts, so use it only for test builds. Cannot be combined
+  with `signing_key`. Defaults to `false`.
+
+MCUboot swaps images with the swap-using-offset method, the only `swap_method` of `ota:` that this platform
+supports and its default. The signed application can be at most 858,624 bytes; the build reports its size and
+fails above this limit.
+
+| Partition | Address | Size |
+| --- | --- | --- |
+| MCUboot, with the CM0+ image | `0x10000000` | 128 KiB |
+| Slot 0, the running application | `0x10020000` | 912 KiB |
+| Slot 1, the update and rollback image | `0x10104000` | 928 KiB |
+| Settings | `0x101F0000` | 64 KiB |
+
+### Signing Key
+
+MCUboot boots only images signed with the key it was built with. Create your own key with
+[imgtool](https://docs.mcuboot.com/imgtool.html), for example after `pip install imgtool`:
+
+```bash
+imgtool keygen -t ecdsa-p256 -k keys/psoc6-kit.pem
+```
+
+Keep the key out of version control and back it up. Without it you cannot sign updates for devices that use it,
+and replacing MCUboot with one that has a different key needs a debug probe. ESPHome sets the key itself and
+rejects Kconfig options or imgtool arguments that select another key. After the build, it verifies the signed
+images with the key MCUboot was built with.
+
+### First Installation
+
+A device needs MCUboot before it can receive an OTA update. Every MCUboot build writes a factory image,
+`zephyr.factory.hex`, which contains MCUboot, the CM0+ image and the signed application. Download it in the
+ESPHome dashboard as **Factory HEX package**, or find it in the build directory under
+`.west_build/zephyr/zephyr/`. MCUboot does not boot the unsigned `zephyr.hex`, so MCUboot builds do not offer it.
+
+Program the factory image through the kit's KitProg3 with
+[Infineon OpenOCD](https://github.com/Infineon/openocd), for example:
+
+```bash
+openocd -f interface/kitprog3.cfg -f target/infineon/cy8cxxa.cfg \
+  -c "program psoc6-kit.factory.hex verify reset exit"
+```
+
+A build that fails a slot, signing or key check deletes its signed images and the factory image, so that they
+cannot be flashed or uploaded.
+
+### Updating
+
+Upload later builds with the ESPHome dashboard or `esphome upload`, which sends the signed `zephyr.signed.bin`
+to the device on port 4232. Because mDNS discovery does not yet work on this platform, pass the device's IP
+address:
+
+```bash
+esphome upload psoc6-kit.yaml --device 192.168.1.50
+```
+
+ESPHome only uploads the build's own signed image if that build passed its checks; recompile if it did not.
+
+### Confirmation and Rollback
+
+After an update, MCUboot swaps the new image into slot 0 and boots it on trial. The running image must then
+confirm itself:
+
+- With [safe_mode](/components/safe_mode/), ESPHome confirms the image after `boot_is_good_after` (default 1
+  minute), or earlier on an orderly restart or deep sleep unless `boot_is_good_on_shutdown` is `false`. If the
+  device resets before that, for example after a crash, a watchdog reset, the reset button or a power loss,
+  MCUboot swaps the previous image back.
+- Without `safe_mode`, ESPHome confirms the image at boot, so a faulty update is not rolled back. The build logs a
+  warning about this.
+
+While the running image is unconfirmed, slot 1 holds the image that MCUboot would restore. The device therefore
+refuses a new OTA update with an "update busy" error and logs why. Wait until `safe_mode` confirms the image,
+then retry. An image programmed with a debug probe also starts unconfirmed.
+
+If the device resets or loses power during a swap, MCUboot resumes the swap on the next boot. MCUboot refuses to
+boot an update that is unsigned or signed with another key, and keeps running the current image.
