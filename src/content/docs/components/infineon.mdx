@@ -204,9 +204,9 @@ sensor:
 
 ### PDM microphones
 
-The two microphones deliver one stereo stream. Use the `ifx-psoc6-v4.5.0-pdm.2` reference of the Zephyr
-source for this, because the PDM driver is not part of the `core` reference. Read the level of each channel
-with a separate passive `sound_level` sensor.
+The two microphones deliver one stereo stream. The PDM driver is in the Zephyr tag `ifx-psoc6-v4.5.0-int.1`
+from the example at the top of this page. Read the level of each channel with a separate passive `sound_level`
+sensor.
 
 ```yaml
 microphone:
