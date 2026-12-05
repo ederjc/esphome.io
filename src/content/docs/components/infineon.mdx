@@ -45,9 +45,10 @@ switch:
   Hibernate support. Pin this tag rather than a branch: ESPHome fetches a branch
   again only after `refresh` (default `1d`), so a build may use an outdated or
   changed branch. ESPHome downloads the framework and Arm toolchain on the first
-  build. The hardware tests on this page ran on the individual feature tags that
-  `ifx-psoc6-v4.5.0-int.1` combines; the combined tag is compile-tested in the
-  fork CI and smoke-tested on the kit.
+  build. On this tag, the MCUboot swap and rollback, PWM and ADC, RTC and
+  Hibernate, and the onboard sensors passed hardware tests, one feature per
+  firmware ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)). A
+  firmware that combines these features has not been tested on hardware.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -121,9 +122,11 @@ light:
 
 Only these pins and this setup were tested on the kit; other PWM pins and ADC inputs are only compile-tested:
 
-- PWM on `P9.6`, set to 1 kHz at 25 % duty, measured 1004 Hz at 25.0 %.
-- The ADC on `P10.1` read 0.32 V, 0.81 V and 1.63 V for this 3.3 V PWM signal through an RC filter at 10 %,
-  25 % and 50 % duty, within the filter's tolerance.
+- PWM on `P9.6`, set to 1 kHz at 25 % duty, measured 1004.0 Hz at 25.0 %
+  ([results](https://github.com/ederjc/esphome/pull/39#issuecomment-7432297721)), and 1007.1 Hz at 24.97 % on
+  `ifx-psoc6-v4.5.0-int.1` ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)).
+- In both runs, the ADC on `P10.1` read 0.000 V, 0.322 V, 0.810 V and 1.627 V for this 3.3 V PWM signal through
+  an RC filter at 0 %, 10 %, 25 % and 50 % duty, within the filter's tolerance.
 
 The ADC reference and range are as described above. Its accuracy is not characterised beyond this check.
 
