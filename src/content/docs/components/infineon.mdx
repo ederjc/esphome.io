@@ -45,7 +45,9 @@ switch:
   Hibernate support. Pin this tag rather than a branch: ESPHome fetches a branch
   again only after `refresh` (default `1d`), so a build may use an outdated or
   changed branch. ESPHome downloads the framework and Arm toolchain on the first
-  build.
+  build. The hardware tests on this page ran on the individual feature tags that
+  `ifx-psoc6-v4.5.0-int.1` combines; the combined tag is compile-tested in the
+  fork CI and smoke-tested on the kit.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -294,9 +296,9 @@ binary_sensor:
     name: "Beacon present"
 ```
 
-ESPHome configures the Bluetooth UART and downloads the controller firmware automatically. The `core`
-reference of the Zephyr source in the example at the top of this page is enough. Bluetooth uses `P3.0` to
-`P3.4`, so do not use those pins for anything else.
+ESPHome configures the Bluetooth UART and downloads the controller firmware automatically. The Zephyr tag in
+the example at the top of this page includes Bluetooth support. Bluetooth uses `P3.0` to `P3.4`, so do not use
+those pins for anything else.
 
 Wi-Fi and Bluetooth share the module's 2.4 GHz radio. The tracker's default 30 % scan duty cycle leaves most
 of the airtime to Wi-Fi. Running both together also draws more current than Wi-Fi alone, so power the kit
