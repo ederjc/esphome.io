@@ -8,6 +8,7 @@ The `infineon` platform targets the
 evaluation kit using Zephyr. The initial port uses the KitProg3 debugger and
 USB-UART console. The kit's onboard sensors, microphones and radar work with
 existing ESPHome components; see [Onboard peripherals](#infineon-onboard-peripherals).
+The kit can also scan for Bluetooth Low Energy devices; see [Bluetooth](#infineon-bluetooth).
 Native ESPHome over-the-air updates are not yet supported.
 
 ```yaml
@@ -35,7 +36,7 @@ switch:
 
 - **variant** (*Required*, string): The SoC variant. Use `CY8C624A`.
 - **board** (*Optional*, string): The Zephyr board. Defaults to `cy8ckit_062s2_ai`.
-- **watchdog_timeout** (*Optional*, [Time](/guides/configuration-types/#config-time)):
+- **watchdog_timeout** (*Optional*, [Time](/guides/configuration-types/#time)):
   Time after which the watchdog resets a stalled device. Use `5s` to `6s`, or
   `0s` to disable the watchdog. Defaults to `6s`.
 - **framework** (*Required*, mapping): Zephyr settings. For this initial port,
@@ -67,6 +68,7 @@ configuration.
 | BMM350 magnetometer | [BMM350](/components/sensor/bmm350/) (`bmm350`) |
 | Two PDM microphones | [Zephyr DMIC](/components/microphone/zephyr_dmic/) (`zephyr_dmic`) and [Sound Level](/components/sensor/sound_level/) (`sound_level`) |
 | BGT60TR13C 60 GHz radar | [Infineon BGT60TR13C](/components/infineon_bgt60tr13c/) (`infineon_bgt60tr13c`) |
+| CYW43439 Bluetooth (scanning only) | [Zephyr BLE Tracker](/components/zephyr_ble_tracker/) (`zephyr_ble_tracker`) |
 
 ### I²C sensors
 
@@ -199,3 +201,33 @@ api:
 > Add the device to Home Assistant or the ESPHome dashboard by its IP address,
 > for example by assigning a static address with
 > [`manual_ip`](/components/wifi/#manual-ips).
+
+<span id="infineon-bluetooth"></span>
+
+## Bluetooth
+
+The CYW43439 module also contains a Bluetooth Low Energy controller. Add the
+[Zephyr BLE Tracker](/components/zephyr_ble_tracker/) to scan for BLE advertisements. Platforms such as
+[BLE Presence](/components/binary_sensor/ble_presence/), [BLE RSSI](/components/sensor/ble_rssi/) and
+[BLE Scanner](/components/text_sensor/ble_scanner/) then work as on other platforms. The tracker only scans;
+GATT connections, advertising, [BLE Client](/components/ble_client/) and
+[Bluetooth Proxy](/components/bluetooth_proxy/) are not supported.
+
+```yaml
+zephyr_ble_tracker:
+
+binary_sensor:
+  - platform: ble_presence
+    service_uuid: "181A"
+    name: "Beacon present"
+```
+
+ESPHome configures the Bluetooth UART and downloads the controller firmware automatically. The `core`
+reference of the Zephyr source in the example at the top of this page is enough. Bluetooth uses `P3.0` to
+`P3.4`, so do not use those pins for anything else.
+
+Wi-Fi and Bluetooth share the module's 2.4 GHz radio. The tracker's default 30 % scan duty cycle leaves most
+of the airtime to Wi-Fi. Running both together also draws more current than Wi-Fi alone, so power the kit
+from a USB port or supply that can deliver it; a weak supply can cause unexplained resets. See the
+[Zephyr BLE Tracker](/components/zephyr_ble_tracker/#zephyr_ble_tracker-cy8ckit) page for a complete
+example.
