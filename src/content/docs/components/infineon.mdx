@@ -45,9 +45,10 @@ switch:
   Hibernate support. Pin this tag rather than a branch: ESPHome fetches a branch
   again only after `refresh` (default `1d`), so a build may use an outdated or
   changed branch. ESPHome downloads the framework and Arm toolchain on the first
-  build. The hardware tests on this page ran on the individual feature tags that
-  `ifx-psoc6-v4.5.0-int.1` combines; the combined tag is compile-tested in the
-  fork CI and smoke-tested on the kit.
+  build. On this tag, the MCUboot swap and rollback, PWM and ADC, RTC and
+  Hibernate, and the onboard sensors passed hardware tests, one feature per
+  firmware ([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)). A
+  firmware that combines these features has not been tested on hardware.
 
 On Windows, set `ESPHOME_BUILD_PATH` to a short absolute directory if the build
 reports that object file paths are too long.
@@ -201,7 +202,7 @@ deep_sleep:
   sleep_duration: 10s
 ```
 
-- The RTC runs from the kit's 32.768 kHz crystal. It keeps the time through Hibernate and the reset button (XRES).
+- The RTC runs from the kit's 32.768 kHz crystal. It keeps the time through Hibernate and an XRES reset.
   The kit has no backup supply for the RTC: after a loss of power, the RTC driver logs
   `Valid time has not been set`, and the RTC has to be set again, for example by `zephyr_rtc.write_time` from
   `on_time_sync` of the [Home Assistant](/components/time/homeassistant/) time source.
@@ -212,11 +213,12 @@ deep_sleep:
 - The PSoC 6 USB port (J2) has no Zephyr driver, so a USB CDC-ACM console is not available. Use the KitProg3
   console.
 
-Hardware tests on the kit:
+Hardware tests on the kit with `ifx-psoc6-v4.5.0-int.1`
+([ederjc/esphome#44](https://github.com/ederjc/esphome/pull/44)):
 
 - Timed wakeup from Hibernate after a 10 s sleep: 7 of 7 cycles.
-- Wakeup on `P0.4`, driven low by the BMI270: 2 of 2 cycles, 0.28 s to 0.44 s after the edge.
-- The RTC kept the time through reset (XRES) and Hibernate, and lost it after a power cut.
+- Wakeup on `P0.4`, driven low by the BMI270: 2 of 2 cycles, 0.19 s to 0.26 s after the edge.
+- The RTC kept the time through an XRES reset and Hibernate, and lost it after a power cut.
 - Not tested: wakeup on `P1.4`, the state of other I/O after wakeup, the Hibernate current, and deep sleep together
   with MCUboot.
 
