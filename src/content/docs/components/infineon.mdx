@@ -9,8 +9,8 @@ evaluation kit using Zephyr. The initial port uses the KitProg3 debugger and
 USB-UART console. The kit's onboard sensors, microphones and radar work with
 existing ESPHome components; see [Onboard peripherals](#infineon-onboard-peripherals).
 The kit can also scan for Bluetooth Low Energy devices; see [Bluetooth](#infineon-bluetooth).
-Native ESPHome over-the-air updates need the MCUboot bootloader; see
-[Over-the-Air Updates](#over-the-air-updates).
+Native ESPHome over-the-air updates need the MCUboot bootloader. The MCUboot side has passed hardware tests,
+but network OTA uploads are not yet hardware-qualified; see [Over-the-Air Updates](#over-the-air-updates).
 
 ```yaml
 esphome:
@@ -329,6 +329,9 @@ cannot be flashed or uploaded.
 
 ### Updating
 
+Network uploads have not yet been tested on hardware ([ederjc/esphome#42](https://github.com/ederjc/esphome/issues/42)).
+Keep the KitProg3 and a factory image ready to recover the device.
+
 Upload later builds with the ESPHome dashboard or `esphome upload`, which sends the signed `zephyr.signed.bin`
 to the device on port 4232. Because mDNS discovery does not yet work on this platform, pass the device's IP
 address:
@@ -348,8 +351,8 @@ confirm itself:
   minute), or earlier on an orderly restart or deep sleep unless `boot_is_good_on_shutdown` is `false`. If the
   device resets before that, for example after a crash, a watchdog reset, the reset button or a power loss,
   MCUboot swaps the previous image back.
-- Without `safe_mode`, ESPHome confirms the image at boot, so a faulty update is not rolled back. The build logs a
-  warning about this.
+- With `safe_mode` disabled (`disabled: true`), ESPHome confirms the image at boot, so a faulty update is not
+  rolled back. The build logs a warning about this.
 
 While the running image is unconfirmed, slot 1 holds the image that MCUboot would restore. The device therefore
 refuses a new OTA update with an "update busy" error and logs why. Wait until `safe_mode` confirms the image,
