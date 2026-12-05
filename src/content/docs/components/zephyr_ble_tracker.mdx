@@ -222,7 +222,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-core.1
+      ref: ifx-psoc6-v4.5.0-int.1
 
 logger:
 
@@ -267,6 +267,9 @@ configuration dump shows `Bluetooth Ready: YES` and the controller's identity ad
   `cy8ckit_062s2_ai` board), where validation rejects every other board. Validation accepts other Zephyr
   targets whose variant declares a Bluetooth controller, but none of them has been tested. The standalone
   `nrf52` platform is not supported.
+- **Hardware testing.** Scanning, `ble_presence` and `ble_rssi` were tested on the kit before the
+  `ifx-psoc6-v4.5.0-int.1` tag existed ([ederjc/esphome#40](https://github.com/ederjc/esphome/pull/40)).
+  They have not been tested again with that tag.
 - **Scanning only.** There is no GATT client or server, no connections and no advertising. ESP32-specific
   BLE components such as [ESP32 BLE](/components/esp32_ble/), [ESP32 BLE Beacon](/components/esp32_ble_beacon/),
   [BLE Client](/components/ble_client/) and [Bluetooth Proxy](/components/bluetooth_proxy/) do not work
