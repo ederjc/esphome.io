@@ -101,6 +101,17 @@ CTS/RTS pins in the event that you need to use GPIO1 and GPIO3 for something els
 Note that many common boards have their USB-to-serial adapters fixed to the default GPIOs used by `UART0`,
 so if you use any other configuration you will not get log messages over the on-board USB.
 
+On the Infineon CY8CKIT-062S2-AI running Zephyr, `USB_CDC` uses the USBFS device on J2.
+Select it explicitly with `hardware_uart: USB_CDC`; the default remains `UART0` over the
+on-board KitProg3 serial bridge. The USB device is full-speed and provides one CDC-ACM
+port for logging; remote wake, additional CDC ports, and USB OTA are not supported.
+The port cannot share its IRQ callback with mcumgr. Logging is buffered and nonblocking;
+when a stalled host fills the queue, whole messages are dropped and a loss notice appears
+when output recovers. Queued messages may be lost on an immediate reset.
+
+Power the board before connecting J2, and disconnect J2 before turning the board off to
+avoid USB back-powering.
+
 ### Default UART GPIO Pins
 
 | Variant   | `UART0`        | `UART0_SWAP`   | `UART1`        | `UART2`        | `USB_CDC` | `USB_SERIAL_JTAG` |
@@ -114,6 +125,7 @@ so if you use any other configuration you will not get log messages over the on-
 | ESP32-P4  | TX: 37, RX: 38 | N/A            | TX: 10, RX: 11 | N/A            | N/A       | 24/25             |
 | ESP32-S2  | TX: 43, RX: 44 | N/A            | TX: 17, RX: 18 | N/A            | 19/20     | N/A               |
 | ESP32-S3  | TX: 43, RX: 44 | N/A            | TX: 17, RX: 18 | Undefined      | 19/20     | 19/20             |
+| PSoC 6 (Zephyr) | TX: P5.1, RX: P5.0 | N/A | Board-specific | N/A | D+/D- (J2) | N/A |
 | NRF52     | pins varies by board | N/A      | pins varies by board | Undefined | D+/D-    | N/A               |
 
 *Undefined* means that the logger component cannot use this hardware UART at this time.
@@ -138,6 +150,7 @@ the original ESP32 or ESP8266) continue to use USB-to-serial bridge ICs for comm
 | ESP32-S3  | `USB_SERIAL_JTAG` |
 | RP2040    | `USB_CDC`         |
 | NRF52     | `USB_CDC`         |
+| PSoC 6 (Zephyr) | `UART0` |
 
 ## Log Levels
 
