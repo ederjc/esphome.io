@@ -222,7 +222,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-core.1
+      ref: ifx-psoc6-v4.5.0-int.1
 
 logger:
 
@@ -250,8 +250,11 @@ sensor:
     name: "Beacon RSSI"
 ```
 
-ESPHome adds the Bluetooth controller wiring and the controller firmware to the build automatically. The
-first build downloads the firmware with the other Zephyr dependencies. Bluetooth adds about 38 KB of flash
+Use the Zephyr tag `ifx-psoc6-v4.5.0-int.1` or later, as in the example. Its board description contains the
+Bluetooth controller wiring, and ESPHome no longer adds it. With an older tag such as `ifx-psoc6-v4.5.0-core.1`,
+the build fails with `Missing DT chosen property for HCI`.
+
+ESPHome adds the controller firmware to the build automatically. The first build downloads the firmware with the other Zephyr dependencies. Bluetooth adds about 38 KB of flash
 and 14 KB of RAM to a Wi-Fi build.
 
 The Bluetooth controller needs about 1 to 2 seconds after boot to load its firmware. A continuous scan
@@ -267,6 +270,12 @@ configuration dump shows `Bluetooth Ready: YES` and the controller's identity ad
   `cy8ckit_062s2_ai` board), where validation rejects every other board. Validation accepts other Zephyr
   targets whose variant declares a Bluetooth controller, but none of them has been tested. The standalone
   `nrf52` platform is not supported.
+- **Hardware testing.** Scanning, `ble_presence` and `ble_rssi` passed on the kit with
+  `ifx-psoc6-v4.5.0-int.1`, in a firmware without Wi-Fi
+  ([ederjc/esphome#48](https://github.com/ederjc/esphome/pull/48)). In 3 cycles with `timeout: 20s`, presence
+  turned on 0.2 s to 1.6 s after the beacon started and off about 20 s after it stopped. The median RSSI was
+  −51 dBm, and a 601 s run had no presence drop, reboot or error. Wi-Fi and Bluetooth together have not been
+  verified on this tag ([ederjc/esphome#38](https://github.com/ederjc/esphome/issues/38)).
 - **Scanning only.** There is no GATT client or server, no connections and no advertising. ESP32-specific
   BLE components such as [ESP32 BLE](/components/esp32_ble/), [ESP32 BLE Beacon](/components/esp32_ble_beacon/),
   [BLE Client](/components/ble_client/) and [Bluetooth Proxy](/components/bluetooth_proxy/) do not work

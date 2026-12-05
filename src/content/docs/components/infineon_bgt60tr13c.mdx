@@ -277,7 +277,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-core.1
+      ref: ifx-psoc6-v4.5.0-int.1
     overlays:
       app: |
         #include <zephyr/dt-bindings/pinctrl/ifx_cat1-pinctrl.h>
@@ -340,6 +340,13 @@ infineon_bgt60tr13c:
 
 The radar runs from an 80 MHz reference clock, which the component does not configure. Export your profile for
 that clock, because the chirp and frame timing in the register list depend on it.
+
+## Hardware status
+
+On the CY8CKIT-062S2-AI with the Zephyr tag `ifx-psoc6-v4.5.0-int.1`, the component read the radar's chip ID
+over SPI in 5 of 5 attempts ([hardware results](https://github.com/ederjc/esphome/pull/44#issuecomment-7432860382)). Range, false detections in a quiet scene and the
+frame timeout have not been calibrated
+([ederjc/esphome#13](https://github.com/ederjc/esphome/issues/13)).
 
 ## See Also
 

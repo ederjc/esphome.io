@@ -46,9 +46,8 @@ configure them in YAML.
 
 ## Requirements
 
-- **Zephyr source with the PDM driver.** The `core` reference used in the
-  [Infineon platform](/components/infineon/) example has no synchronous PDM driver. Use the
-  `ifx-psoc6-v4.5.0-pdm.2` reference of the `ederjc/zephyr` fork. The build fails with a static assertion if
+- **Zephyr source with the PDM driver.** Use the `ifx-psoc6-v4.5.0-int.1` tag of the `ederjc/zephyr` fork,
+  as in the [Infineon platform](/components/infineon/) example. The build fails with a static assertion if
   the devicetree node `pdm0` does not use the `infineon,pdm-v1` driver.
 - **A `loop_interval` of at most `20ms`.** The driver reads PCM blocks in the main loop. The component
   reserves 20 ms for processing and keeps half of the PCM buffer as headroom, which leaves room for a
@@ -72,7 +71,7 @@ infineon:
     source:
       type: git
       url: https://github.com/ederjc/zephyr.git
-      ref: ifx-psoc6-v4.5.0-pdm.2
+      ref: ifx-psoc6-v4.5.0-int.1
 
 logger:
 
@@ -130,6 +129,12 @@ The values are relative to digital full scale and not calibrated. See the
   last value.
 - In bench tests the first measurement window after each start read about -1 dBFS peak and -13 dBFS RMS on
   both channels. The cause and the settling time are not established. Do not use that window as a baseline.
+
+## Hardware status
+
+On the CY8CKIT-062S2-AI with the Zephyr tag `ifx-psoc6-v4.5.0-int.1`, stereo capture and both `sound_level`
+channels passed hardware tests ([hardware results](https://github.com/ederjc/esphome/pull/44#issuecomment-7432860382)). The levels have not been calibrated against a
+reference sound level meter.
 
 ## See Also
 
