@@ -53,6 +53,75 @@ Use `P<port>.<pin>` names for GPIOs. The kit has active-high LEDs on `P5.3`
 and `P5.4`, and an active-low button on `P5.2`. The logger uses the board's
 SCB5 UART routed through KitProg3, at 115200 baud by default.
 
+## ADC and PWM
+
+### Analog Input
+
+The [ADC sensor](/components/sensor/adc/) reads the SAR ADC inputs `P10.0` to `P10.7`. Other pins fail the build.
+The ADC works with the `core` reference of the Zephyr source.
+
+```yaml
+sensor:
+  - platform: adc
+    pin: P10.2
+    name: "ADC P10.2"
+    update_interval: 1s
+    samples: 4
+```
+
+- The ADC uses the internal 1.2 V bandgap reference at 12-bit resolution. It measures **0 V to 2.4 V**; higher
+  inputs read as 2.4 V. Never apply more than the kit's analog supply voltage. There is no `attenuation` option.
+- `raw: true` reports counts from 0 to 4095 for 0 V to 2.4 V. `samples` averages several readings.
+- The sampling time is 1 µs, which suits low-impedance sources. Buffer high-impedance sources, or add a
+  capacitor at the pin.
+- `P10.0` and `P10.1` are the pins of the board's second UART (SCB1). Using either pin disables that UART, and
+  the build fails if `logger` or `uart` uses it.
+- `P10.4` and `P10.5` carry the PDM microphones' clock and data, and cannot be used together with a
+  [Zephyr DMIC](/components/microphone/zephyr_dmic/) microphone.
+
+### PWM Output
+
+The [Zephyr PWM output](/components/output/zephyr_pwm/) drives a pin from one of the chip's TCPWM counters. It
+needs the Zephyr reference `ifx-psoc6-v4.5.0-pwm.1`, which contains the TCPWM PWM driver. This example dims the
+kit's LED on `P5.3`:
+
+```yaml
+infineon:
+  variant: CY8C624A
+  board: cy8ckit_062s2_ai
+  framework:
+    source:
+      type: git
+      url: https://github.com/ederjc/zephyr.git
+      ref: ifx-psoc6-v4.5.0-pwm.1
+
+output:
+  - platform: zephyr_pwm
+    id: led_pwm
+    pin: P5.3
+    frequency: 1kHz
+
+light:
+  - platform: monochromatic
+    output: led_pwm
+    name: "Kit LED"
+```
+
+- Most pins on ports 0 to 13 can output PWM. A pin without a TCPWM connection fails validation.
+- Each pin connects to one 32-bit and one 16-bit TCPWM counter, and each counter drives only one pin. ESPHome
+  assigns the counters, preferring the 32-bit one, independently of the order of the outputs in the
+  configuration. Validation fails if no assignment leaves every pin a counter.
+- The `frequency` is fixed at build time and can be from 3.815 Hz to 10 MHz. Each counter runs from the 100 MHz
+  peripheral clock through one of up to eight clock dividers. ESPHome uses the smallest division that fits the
+  period into the counter, so a period has up to 100 MHz / `frequency` steps: 100,000 at 1 kHz on a 32-bit
+  counter, but only 10 at 10 MHz.
+- Counters with the same division share a divider. If the outputs need more different divisions than there are
+  free dividers, some share a divider at a coarser resolution, or validation fails.
+- The build fails if the pin belongs to a bus ESPHome uses: the Wi-Fi pins (`P2.0` to `P2.6` and `P4.1`) with
+  `wifi:`, the Bluetooth pins (`P3.0` to `P3.4`) with Bluetooth, `P10.4` and `P10.5` with a Zephyr DMIC
+  microphone, and the pins of a UART, I²C or SPI bus in the configuration. Unused board peripherals on the pin,
+  such as the second UART on `P10.0` and `P10.1`, are disabled.
+
 <span id="infineon-onboard-peripherals"></span>
 
 ## Onboard peripherals
