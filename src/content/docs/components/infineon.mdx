@@ -12,6 +12,25 @@ The kit can also scan for Bluetooth Low Energy devices; see [Bluetooth](#infineo
 Native ESPHome over-the-air updates need the MCUboot bootloader. The MCUboot side has passed hardware tests,
 but network OTA uploads are not yet hardware-qualified; see [Over-the-Air Updates](#over-the-air-updates).
 
+## ESPHome Device Builder
+
+In the `ederjc/device-builder` fork, select the **PSoC 6** board filter and
+choose the CY8CKIT-062S2-AI. The generated configuration pins the Zephyr
+integration tag and can include Wi-Fi and the native API. It intentionally
+omits `ota:` because native OTA requires an MCUboot layout and an
+owner-managed production signing key.
+
+The frontend is packaged separately from ESPHome. Installing this ESPHome fork
+alone does not update the dashboard UI; use a Device Builder installation that
+includes the matching frontend bundle and backend dependency from the `ederjc`
+forks.
+
+Use KitProg3/OpenOCD for initial programming as described in the
+[fork's hardware testing guide](https://github.com/ederjc/esphome/blob/ifx/dev/ifx/HARDWARE_TESTING.md).
+The browser's serial-detection flow does not identify PSoC 6. The Device
+Builder's flash and OTA paths have not been hardware-qualified; a successful
+compile is not hardware verification.
+
 ```yaml
 esphome:
   name: psoc6-kit
